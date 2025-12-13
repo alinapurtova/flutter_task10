@@ -10,68 +10,66 @@ import '../page_objects/cart_page.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  late BaseTest base;
-  late LoginPage login;
-  late HomePage home;
-  late ProductsPage products;
-  late CartPage cart;
-
-  setUp(() {
-    base = BaseTest();
-    login = LoginPage();
-    home = HomePage();
-    products = ProductsPage();
-    cart = CartPage();
-  });
-
   group('Products Page Tests', () {
-    Future<void> loginAndOpenProducts(WidgetTester tester) async {
-      await base.startApp(tester);
-      await login.login(tester);
-      await home.openProducts(tester);
+    Future<(BaseTest, LoginPage, HomePage, ProductsPage, CartPage)>
+    setupProductsFlow(WidgetTester tester) async {
+      final base = BaseTest(tester);
+      final login = LoginPage(tester);
+      final home = HomePage(tester);
+      final products = ProductsPage(tester);
+      final cart = CartPage();
+
+      await base.startApp();
+      await login.login();
+      await home.openProducts();
+
       expect(products.cartBadge, findsOneWidget);
+
+      return (base, login, home, products, cart);
     }
 
-    testWidgets('TC10: Should complete checkout flow successfully', (tester) async {
-      await loginAndOpenProducts(tester);
+    testWidgets('TC-010: Complete checkout flow successfully', (tester) async {
+      final (_, _, _, products, cart) = await setupProductsFlow(tester);
 
-      await products.tapAddToCart(tester, 1);
+      await products.addToCart(1);
 
-      expect(find.text('1'), findsOneWidget);
-      expect(products.cartBadge, findsOneWidget);
+      expect(products.getCartCount(), 1);
 
-      await products.goToCheckout(tester);
+      await products.goToCheckout();
 
       expect(cart.checkoutSuccessText, findsOneWidget);
       expect(cart.successMessage, findsOneWidget);
     });
 
-    testWidgets('TC14: Should navigate back from products to home page', (tester) async {
-      await loginAndOpenProducts(tester);
+    testWidgets('TC-014: Navigate back from Products page to Home page', (
+      tester,
+    ) async {
+      final (_, _, home, _, _) = await setupProductsFlow(tester);
 
-      await home.goBack(tester);
+      await home.goBack();
+
       expect(home.goToProductsButton, findsOneWidget);
     });
 
-    testWidgets('TC15: Cart badge should persist after navigating to checkout and returning to products page', (
-      tester,
-    ) async {
-      await loginAndOpenProducts(tester);
+    testWidgets(
+      'TC-015: Cart badge persists after checkout and back navigation',
+      (tester) async {
+        final (_, _, home, products, cart) = await setupProductsFlow(tester);
 
-      const int addTimes = 3;
-      await products.tapAddToCart(tester, addTimes);
+        const addTimes = 3;
+        await products.addToCart(addTimes);
 
-      final initialCartCount = products.getCartBadgeValue(tester);
-      expect(initialCartCount, addTimes);
+        final initialCount = products.getCartCount();
+        expect(initialCount, addTimes);
 
-      await products.goToCheckout(tester);
+        await products.goToCheckout();
+        expect(cart.checkoutSuccessText, findsOneWidget);
 
-      expect(cart.checkoutSuccessText, findsOneWidget);
+        await home.goBack();
 
-      await home.goBack(tester);
-
-      final returnedCartCount = products.getCartBadgeValue(tester);
-      expect(returnedCartCount, addTimes);
-    });
+        final returnedCount = products.getCartCount();
+        expect(returnedCount, addTimes);
+      },
+    );
   });
 }

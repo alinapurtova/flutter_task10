@@ -9,45 +9,48 @@ import '../page_objects/list_page.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  late BaseTest base;
-  late LoginPage login;
-  late HomePage home;
-  late ListPage listPage;
-
-  setUp(() {
-    base = BaseTest();
-    login = LoginPage();
-    home = HomePage();
-    listPage = ListPage();
-  });
-
   group('List Page Tests', () {
-    Future<void> loginAndOpenList(WidgetTester tester) async {
-      await base.startApp(tester);
-      await login.login(tester);
-      await home.openLongList(tester);
+    Future<(BaseTest, LoginPage, HomePage, ListPage)> setupList(
+      WidgetTester tester,
+    ) async {
+      final base = BaseTest(tester);
+      final loginPage = LoginPage(tester);
+      final homePage = HomePage(tester);
+      final listPage = ListPage(tester);
+
+      await base.startApp();
+      await loginPage.login();
+      await homePage.openLongList();
+
+      return (base, loginPage, homePage, listPage);
     }
 
-    testWidgets('TC5: Should scroll list until the target item becomes visible', (tester) async {
-      await loginAndOpenList(tester);
+    testWidgets(
+      'TC-005: Scroll list until the target item becomes visible',
+      (tester) async {
+        final (_, _, homePage, listPage) = await setupList(tester);
 
-      expect(listPage.item(0), findsOneWidget);
-      expect(listPage.item(50), findsNothing);
-      await listPage.scrollToItem(tester, 50);
-      expect(listPage.item(50), findsOneWidget);
-      expect(listPage.item(0), findsNothing);
-    });
+        expect(listPage.item(0), findsOneWidget);
+        expect(listPage.item(50), findsNothing);
+        await listPage.scrollToItem(50);
+        expect(listPage.item(50), findsOneWidget);
+        expect(listPage.item(0), findsNothing);
+      },
+    );
 
-    testWidgets('TC13: List items should render correctly after navigating back and reopening the list', (tester) async {
-      await loginAndOpenList(tester);
+    testWidgets(
+      'TC-013: Render list items correctly after navigating back and reopening the list',
+      (tester) async {
+        final (_, _, homePage, listPage) = await setupList(tester);
 
-      expect(listPage.item(0), findsOneWidget);
-      await listPage.scrollToItem(tester, 49);
-      expect(await listPage.isItemVisible(tester, 49), true);
-      await home.goBack(tester);
-      await home.openLongList(tester);
-      expect(await listPage.isItemVisible(tester, 0), true);
-      expect(await listPage.isItemVisible(tester, 49), false);
-    });
+        expect(listPage.item(0), findsOneWidget);
+        await listPage.scrollToItem(49);
+        expect(listPage.isItemVisible(49), true);
+        await homePage.goBack();
+        await homePage.openLongList();
+        expect(listPage.isItemVisible(0), true);
+        expect(listPage.isItemVisible(49), false);
+      },
+    );
   });
 }

@@ -10,87 +10,94 @@ import '../page_objects/counter_page.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
   final faker = Faker();
-  late BaseTest base;
-  late LoginPage login;
-  late HomePage home;
-  late CounterPage counter;
-
-  setUp(() async {
-    base = BaseTest();
-    login = LoginPage();
-    home = HomePage();
-    counter = CounterPage();
-  });
 
   group('Counter Page Tests', () {
-    Future<void> loginAndOpenCounter(WidgetTester tester) async {
-      await base.startApp(tester);
-      await login.login(tester);
-      await home.openCounter(tester);
+    Future<(BaseTest, LoginPage, HomePage, CounterPage)> setupCounterFlow(
+      WidgetTester tester,
+    ) async {
+      final base = BaseTest(tester);
+      final login = LoginPage(tester);
+      final home = HomePage(tester);
+      final counter = CounterPage(tester);
+
+      await base.startApp();
+      await login.login();
+      await home.openCounter();
+
+      return (base, login, home, counter);
     }
 
-    testWidgets('TC1: Should enter text into Counter text field', (tester) async {
-      await loginAndOpenCounter(tester);
+    testWidgets('TC-001: Enter text into Counter text field', (tester) async {
+      final (_, _, _, counter) = await setupCounterFlow(tester);
 
       final input = faker.lorem.sentence();
-      await counter.enterText(tester, input);
+      await counter.enterCounterText(input);
+
       expect(find.text(input), findsOneWidget);
     });
 
-    testWidgets('TC2: Should show snackbar when Submit button is tapped', (tester) async {
-      await loginAndOpenCounter(tester);
+    testWidgets('TC-002: Display snackbar when Submit button is tapped', (
+      tester,
+    ) async {
+      final (_, _, _, counter) = await setupCounterFlow(tester);
 
-      await counter.tapSubmit(tester);
+      await counter.submit();
       expect(find.text('Button tapped!'), findsOneWidget);
     });
 
-    testWidgets('TC3: Should display delayed text after 2 seconds', (tester) async {
-      await loginAndOpenCounter(tester);
+    testWidgets('TC-003: Display delayed text after 2 seconds', (tester) async {
+      final (_, _, _, counter) = await setupCounterFlow(tester);
 
       expect(counter.delayedText, findsNothing);
       await tester.pump(const Duration(seconds: 2));
       expect(counter.delayedText, findsOneWidget);
     });
 
-    testWidgets('TC4: Should remove temporary text when Remove Text button is tapped', (tester) async {
-      await loginAndOpenCounter(tester);
+    testWidgets(
+      'TC-004: Remove temporary text when Remove Text button is tapped',
+      (tester) async {
+        final (_, _, _, counter) = await setupCounterFlow(tester);
 
-      expect(counter.temporaryText, findsOneWidget);
-      await counter.removeTemporaryText(tester);
-      expect(counter.temporaryText, findsNothing);
-    });
+        expect(counter.temporaryText, findsOneWidget);
+        await counter.removeTemporaryText();
+        expect(counter.temporaryText, findsNothing);
+      },
+    );
 
-    testWidgets('TC11: Should increment counter correctly when add-button is tapped', (tester) async {
-      await loginAndOpenCounter(tester);
+    testWidgets(
+      'TC-011: Increment counter correctly when add button is tapped',
+      (tester) async {
+        final (_, _, _, counter) = await setupCounterFlow(tester);
 
-      expect(counter.counterText, findsOneWidget);
-      final initialText = tester.widget<Text>(counter.counterText).data!;
-      final initialValue = counter.extractCounterValue(initialText);
-      expect(initialValue, 0);
+        final initialValue = counter.getCounterValue();
+        expect(initialValue, 0);
 
-      const taps = 3;
-      await counter.tapIncrement(tester, taps);
+        const taps = 3;
+        await counter.tapIncrement(taps);
 
-      final updatedText = tester.widget<Text>(counter.counterText).data!;
-      final updatedValue = counter.extractCounterValue(updatedText);
+        final updatedValue = counter.getCounterValue();
+        expect(updatedValue, initialValue + taps);
+      },
+    );
 
-      expect(updatedValue, initialValue + taps);
-    });
+    testWidgets(
+      'TC-012: Counter text reset after page reopening',
+      (tester) async {
+        final (_, _, home, counter) = await setupCounterFlow(tester);
 
-    testWidgets('TC12: Text entered in Counter should reset after navigating back and reopening Counter page', (tester) async {
-      await loginAndOpenCounter(tester);
+        final typedText = faker.lorem.words(3).join(' ');
+        await counter.enterCounterText(typedText);
+        expect(find.text(typedText), findsOneWidget);
 
-      final typedText = faker.lorem.words(3).join(' ');
-      await counter.enterText(tester, typedText);
-      expect(find.text(typedText), findsOneWidget);
-      await home.goBack(tester); 
-      expect(home.goToCounterButton, findsOneWidget);
+        await home.goBack();
+        expect(home.goToCounterButton, findsOneWidget);
 
-      await home.openCounter(tester);
-      final textFieldWidget = tester.widget<TextField>(counter.textField);
-      expect(textFieldWidget.controller?.text ?? '', equals(''));
-    });
+        await home.openCounter();
+        final textFieldWidget = tester.widget<TextField>(counter.textField);
+
+        expect(textFieldWidget.controller?.text ?? '', equals(''));
+      },
+    );
   });
 }

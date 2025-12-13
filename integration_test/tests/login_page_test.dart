@@ -8,55 +8,63 @@ import '../page_objects/home_page.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
   final faker = Faker();
-  late BaseTest base;
-  late LoginPage login;
-  late HomePage home;
-
-  setUp(() {
-    base = BaseTest();
-    login = LoginPage();
-    home = HomePage();
-  });
 
   group('Login Tests', () {
-    testWidgets('TC6: Should login successfully with valid credentials', (tester) async {
-      await base.startApp(tester);
-      
-      await login.login(tester);
+    Future<(BaseTest, LoginPage, HomePage)> setupApp(
+      WidgetTester tester,
+    ) async {
+      final base = BaseTest(tester);
+      final login = LoginPage(tester);
+      final home = HomePage(tester);
+
+      await base.startApp();
+
+      return (base, login, home);
+    }
+
+    testWidgets('TC-006: Login with valid credentials', (tester) async {
+      final (_, login, home) = await setupApp(tester);
+
+      await login.login();
       expect(home.logoutButton, findsOneWidget);
     });
 
-    testWidgets('TC7: Should show error when logging in with invalid password', (tester) async {
-      await base.startApp(tester);
+    testWidgets('TC-007: Log in with invalid password and showing an error', (
+      tester,
+    ) async {
+      final (_, login, _) = await setupApp(tester);
 
       final randomPassword = faker.internet.password();
-      await login.login(tester, password: randomPassword);
+      await login.login(password: randomPassword);
+
       expect(login.errorText, findsOneWidget);
       expect(find.text('Invalid password'), findsOneWidget);
     });
 
-    testWidgets('TC8: Should logout successfully and return to login page', (tester) async {
-      await base.startApp(tester);
+    testWidgets('TC-008: Log out successfully and return to Login page', (tester) async {
+      final (_, login, home) = await setupApp(tester);
 
-      await login.login(tester);
+      await login.login();
       expect(home.logoutButton, findsOneWidget);
 
-      await home.logout(tester);
+      await home.logout();
 
       expect(login.loginButton, findsOneWidget);
       expect(login.emailField, findsOneWidget);
     });
 
-    testWidgets('TC9: Should show error when trying to login with empty fields', (tester) async {
-      await base.startApp(tester);
+    testWidgets(
+      'TC-009: Log in with empty fields and showing an error',
+      (tester) async {
+        final (_, login, _) = await setupApp(tester);
 
-      await tester.tap(login.loginButton);
-      await tester.pumpAndSettle();
+        await tester.tap(login.loginButton);
+        await tester.pumpAndSettle();
 
-      expect(login.errorText, findsOneWidget);
-      expect(find.text('Please fill in all fields'), findsOneWidget);
-    });
+        expect(login.errorText, findsOneWidget);
+        expect(find.text('Please fill in all fields'), findsOneWidget);
+      },
+    );
   });
 }
